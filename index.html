@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spotify Long Tracks Analytics Dashboard</title>
+    <meta name="description" content="Explore and analyze Spotify's longest tracks from 2014 to 2024. Interactive analytics dashboard with charts, KPI metrics, leaderboard, and live Spotify player.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800;1,14..32,400&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ── SPOTLIGHT SEARCH OVERLAY ── -->
+    <div class="spotlight-overlay" id="spotlight-overlay" aria-modal="true" role="dialog" aria-label="Spotlight Search">
+        <div class="spotlight-box">
+            <div class="spotlight-input-wrap">
+                <i class="fas fa-search"></i>
+                <input type="text" id="spotlight-input" placeholder="Search tracks, artists…" autocomplete="off" spellcheck="false">
+                <kbd class="spotlight-esc">ESC</kbd>
+            </div>
+            <div class="spotlight-results" id="spotlight-results"></div>
+            <div class="spotlight-footer">
+                <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+                <span><kbd>↵</kbd> play</span>
+                <span><kbd>ESC</kbd> close</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden hero elements kept for JS compatibility -->
+    <div id="hero-banner" style="display:none;" aria-hidden="true">
+        <div id="hero-notes"></div>
+    </div>
+
+    <!-- ── APP SHELL ── -->
+    <div class="app">
+
+        <!-- ═══════ SIDEBAR ═══════ -->
+        <aside class="sidebar" id="sidebar">
+
+            <!-- Brand -->
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fab fa-spotify"></i>
+                </div>
+                <div class="brand-info">
+                    <span class="brand-name">Spotify Visuals</span>
+                    <span class="brand-tagline">Analytics Dashboard</span>
+                </div>
+            </div>
+
+            <!-- Status pill -->
+            <div class="status-pill">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="data-status-text">Loading dataset…</span>
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- Smart Playlist -->
+            <div class="playlist-builder" id="playlist-builder">
+                <div class="sb-section-label">
+                    <i class="fas fa-layer-group"></i>
+                    <span>Smart Playlist</span>
+                    <span class="playlist-count" id="playlist-count">0</span>
+                </div>
+
+                <div class="playlist-queue" id="playlist-queue">
+                    <p class="playlist-empty">Add tracks or use a preset below.</p>
+                </div>
+
+                <div class="playlist-actions">
+                    <button class="pl-btn" id="pl-prev-btn" disabled title="Previous"><i class="fas fa-backward-step"></i></button>
+                    <button class="pl-btn pl-play" id="pl-play-btn" disabled title="Play"><i class="fas fa-play"></i></button>
+                    <button class="pl-btn" id="pl-next-btn" disabled title="Next"><i class="fas fa-forward-step"></i></button>
+                    <button class="pl-btn pl-clear" id="pl-clear-btn" title="Clear playlist"><i class="fas fa-trash-can"></i></button>
+                </div>
+
+                <div class="playlist-presets">
+                    <button class="preset-chip" data-preset="epic"><i class="fas fa-fire"></i> Epic 45m+</button>
+                    <button class="preset-chip" data-preset="collab"><i class="fas fa-users"></i> Collabs</button>
+                    <button class="preset-chip" data-preset="short"><i class="fas fa-bolt"></i> Under 10m</button>
+                </div>
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- Action Buttons -->
+            <div class="sb-actions">
+                <button class="surprise-btn" id="surprise-btn">
+                    <i class="fas fa-shuffle"></i>
+                    <span>Surprise Me!</span>
+                </button>
+                <button class="spotlight-trigger" id="spotlight-trigger">
+                    <i class="fas fa-magnifying-glass"></i>
+                    <span>Search</span>
+                    <kbd>⌘K</kbd>
+                </button>
+            </div>
+
+        </aside>
+
+        <!-- ═══════ MAIN CONTENT ═══════ -->
+        <main class="main" id="main-content">
+
+            <!-- ── TOPBAR ── -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <h1 class="topbar-title">Long Tracks <span class="topbar-accent">Odyssey</span></h1>
+                    <p class="topbar-sub">2014 – 2024 · Spotify Dataset Exploration</p>
+                </div>
+                <div class="topbar-right">
+                    <div class="topbar-chip">
+                        <i class="fas fa-compact-disc fa-spin-pulse"></i>
+                        <span id="topbar-track-count">—</span> tracks indexed
+                    </div>
+                    <button class="topbar-search-btn" onclick="document.getElementById('spotlight-trigger').click()">
+                        <i class="fas fa-magnifying-glass"></i> Quick Search
+                        <kbd>Ctrl+K</kbd>
+                    </button>
+                </div>
+            </header>
+
+            <!-- ── KPI STRIP ── -->
+            <section class="kpi-strip" aria-label="Key Performance Indicators">
+
+                <div class="kpi-card" id="metric-total-tracks">
+                    <div class="kpi-icon" style="--c:#1db954; --c-bg:rgba(29,185,84,.12)">
+                        <i class="fas fa-music"></i>
+                    </div>
+                    <div class="kpi-body">
+                        <div class="kpi-val" id="val-total-tracks">—</div>
+                        <div class="kpi-label">Total Tracks</div>
+                    </div>
+                    <div class="kpi-spark kpi-spark--green"></div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="--c:#7c4dff; --c-bg:rgba(124,77,255,.12)">
+                        <i class="fas fa-clock-rotate-left"></i>
+                    </div>
+                    <div class="kpi-body">
+                        <div class="kpi-val" id="val-avg-duration">—</div>
+                        <div class="kpi-label">Avg. Duration</div>
+                    </div>
+                    <div class="kpi-spark kpi-spark--purple"></div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="--c:#f59e0b; --c-bg:rgba(245,158,11,.12)">
+                        <i class="fas fa-hourglass-end"></i>
+                    </div>
+                    <div class="kpi-body">
+                        <div class="kpi-val" id="val-longest-track">—</div>
+                        <div class="kpi-label">Longest Track</div>
+                    </div>
+                    <div class="kpi-spark kpi-spark--gold"></div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="--c:#3b82f6; --c-bg:rgba(59,130,246,.12)">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="kpi-body">
+                        <div class="kpi-val" id="val-unique-artists">—</div>
+                        <div class="kpi-label">Unique Artists</div>
+                    </div>
+                    <div class="kpi-spark kpi-spark--blue"></div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon" style="--c:#f43f5e; --c-bg:rgba(244,63,94,.12)">
+                        <i class="fas fa-fire-flame-curved"></i>
+                    </div>
+                    <div class="kpi-body">
+                        <div class="kpi-val" id="val-epic-tracks">—</div>
+                        <div class="kpi-label">Epic Tracks (45m+)</div>
+                    </div>
+                    <div class="kpi-spark kpi-spark--rose"></div>
+                </div>
+
+            </section>
+
+            <!-- ── CHARTS ROW 1 : 3 COLUMNS ── -->
+            <div class="chart-row chart-row--3">
+
+                <div class="panel">
+                    <div class="panel-hdr">
+                        <div class="panel-hdr-left">
+                            <span class="panel-dot" style="background:#1db954"></span>
+                            <h2 class="panel-title">Duration Distribution</h2>
+                        </div>
+                        <span class="panel-badge">All Tracks</span>
+                    </div>
+                    <div class="chart-wrap h-260"><canvas id="duration-chart"></canvas></div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-hdr">
+                        <div class="panel-hdr-left">
+                            <span class="panel-dot" style="background:#7c4dff"></span>
+                            <h2 class="panel-title">Top Artists</h2>
+                        </div>
+                        <span class="panel-badge">By Track Count</span>
+                    </div>
+                    <div class="chart-wrap h-260"><canvas id="artists-chart"></canvas></div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-hdr">
+                        <div class="panel-hdr-left">
+                            <span class="panel-dot" style="background:#f59e0b"></span>
+                            <h2 class="panel-title">Track Radar</h2>
+                        </div>
+                        <span class="panel-badge" id="radar-subtitle">Select a track</span>
+                    </div>
+                    <div class="chart-wrap h-260"><canvas id="radar-chart"></canvas></div>
+                </div>
+
+            </div>
+
+            <!-- ── CHARTS ROW 2 : HEATMAP + LEADERBOARD ── -->
+            <div class="chart-row chart-row--heatmap-lb">
+
+                <div class="panel">
+                    <div class="panel-hdr">
+                        <div class="panel-hdr-left">
+                            <span class="panel-dot" style="background:#3b82f6"></span>
+                            <h2 class="panel-title">Timeline Heatmap</h2>
+                        </div>
+                        <span class="panel-badge">Track count by duration × year</span>
+                    </div>
+                    <div id="heatmap-container" class="heatmap-container"></div>
+                </div>
+
+                <div class="panel panel--leaderboard">
+                    <div class="panel-hdr">
+                        <div class="panel-hdr-left">
+                            <span class="panel-dot" style="background:#f59e0b"></span>
+                            <h2 class="panel-title">Leaderboard</h2>
+                        </div>
+                        <div class="tab-group">
+                            <button class="tab-btn active" data-leaderboard="longest" id="tab-longest">Longest</button>
+                            <button class="tab-btn" data-leaderboard="shortest" id="tab-shortest">Shortest</button>
+                            <button class="tab-btn" data-leaderboard="collab" id="tab-collab">Collabs</button>
+                        </div>
+                    </div>
+                    <ol class="leaderboard-list" id="leaderboard-list"></ol>
+                </div>
+
+            </div>
+
+            <!-- ── TRACK EXPLORER ── -->
+            <section class="panel panel--explorer" aria-label="Track Explorer">
+                <div class="panel-hdr panel-hdr--wrap">
+                    <div class="panel-hdr-left">
+                        <span class="panel-dot" style="background:#1db954"></span>
+                        <h2 class="panel-title">Track Explorer</h2>
+                    </div>
+                    <div class="explorer-controls">
+                        <div class="search-box">
+                            <i class="fas fa-search search-icon"></i>
+                            <input type="text" id="search-input" placeholder="Search track or artist…" aria-label="Search track database">
+                        </div>
+                        <div class="select-box">
+                            <i class="fas fa-filter"></i>
+                            <select id="duration-filter" aria-label="Filter by duration range">
+                                <option value="all">All Durations</option>
+                                <option value="short">5 – 10 min</option>
+                                <option value="medium">10 – 20 min</option>
+                                <option value="long">20 – 45 min</option>
+                                <option value="epic">Over 45 min</option>
+                            </select>
+                        </div>
+                        <button class="add-to-playlist-btn" id="add-filtered-btn" title="Add filtered results to Smart Playlist">
+                            <i class="fas fa-circle-plus"></i> Add to Playlist
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="tracks-table" id="tracks-table">
+                        <thead>
+                            <tr>
+                                <th class="sortable" data-sort="name">Track Name <i class="fas fa-sort"></i></th>
+                                <th class="sortable" data-sort="artist">Artists <i class="fas fa-sort"></i></th>
+                                <th class="sortable" data-sort="duration">Duration <i class="fas fa-sort"></i></th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body"></tbody>
+                    </table>
+                </div>
+
+                <div class="pagination-container">
+                    <div class="pagination-info" id="pagination-info">Showing 0 to 0 of 0 entries</div>
+                    <div class="pagination-controls">
+                        <button class="page-btn" id="prev-page-btn" disabled><i class="fas fa-chevron-left"></i> Prev</button>
+                        <span class="page-indicator" id="page-indicator">Page 1 of 1</span>
+                        <button class="page-btn" id="next-page-btn" disabled>Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ── NOW PLAYING BAR ── -->
+    <div class="now-playing-bar" id="now-playing-bar">
+        <div class="npb-left">
+            <div class="npb-album-art" id="npb-album-art">
+                <i class="fas fa-music"></i>
+            </div>
+            <div class="npb-track-info">
+                <div class="npb-title" id="detail-title">No track selected</div>
+                <div class="npb-artist" id="detail-artist">Pick a track to start listening</div>
+            </div>
+            <div class="npb-badge" id="detail-duration"></div>
+            <span class="npb-pulse" id="pulse-indicator"></span>
+        </div>
+
+        <div class="npb-center">
+            <div id="player-placeholder" class="npb-placeholder">
+                <i class="fas fa-headphones"></i>
+                <span>Select a track to play</span>
+            </div>
+            <iframe id="spotify-player" src="" width="100%" height="80" frameborder="0"
+                allowtransparency="true" allow="encrypted-media; clipboard-write; picture-in-picture"
+                loading="lazy" style="display:none;"></iframe>
+        </div>
+
+        <div class="npb-right">
+            <div class="waveform-container" id="waveform-container" title="Live waveform">
+                <div class="waveform-bars" id="waveform-bars"></div>
+                <span class="waveform-label" id="waveform-label">Idle</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- CDN Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
